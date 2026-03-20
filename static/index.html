@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voice AI Agent</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f0f0f;color:#f0f0f0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+    .card{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:20px;padding:36px;width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:24px}
+    .header{text-align:center}
+    .header h1{font-size:22px;font-weight:600;color:#fff}
+    .header p{font-size:13px;color:#555;margin-top:5px}
+    .btn-row{display:flex;gap:20px;align-items:center;justify-content:center}
+    .mic-wrapper{position:relative;display:flex;align-items:center;justify-content:center}
+    .pulse-ring{position:absolute;width:90px;height:90px;border-radius:50%;background:rgba(99,102,241,0.15);animation:pulse 1.5s ease-out infinite;display:none}
+    .pulse-ring.active{display:block}
+    @keyframes pulse{0%{transform:scale(1);opacity:0.8}100%{transform:scale(1.9);opacity:0}}
+    .mic-btn{position:relative;z-index:1;width:72px;height:72px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;background:#6366f1;transition:background 0.2s,transform 0.1s}
+    .mic-btn:hover{background:#5254cc}
+    .mic-btn.active{background:#22c55e}
+    .mic-btn:active{transform:scale(0.95)}
+    .mic-btn svg{width:28px;height:28px;fill:white}
+    .stop-btn{width:52px;height:52px;border-radius:50%;border:1px solid #3a3a3a;cursor:pointer;display:flex;align-items:center;justify-content:center;background:#2a2a2a;transition:background 0.2s;opacity:0.4;pointer-events:none}
+    .stop-btn.enabled{opacity:1;pointer-events:all}
+    .stop-btn:hover{background:#333}
+    .stop-btn svg{width:20px;height:20px;fill:#ef4444}
+    .status-badge{display:flex;align-items:center;gap:8px;font-size:13px;color:#888;background:#111;border:1px solid #222;padding:6px 14px;border-radius:20px}
+    .status-dot{width:7px;height:7px;border-radius:50%;background:#444;transition:background 0.3s}
+    .status-dot.idle{background:#444}
+    .status-dot.listening{background:#22c55e;animation:blink 1s infinite}
+    .status-dot.user-speaking{background:#6366f1;animation:blink 0.6s infinite}
+    .status-dot.thinking{background:#f59e0b;animation:blink 0.8s infinite}
+    .status-dot.agent-speaking{background:#ef4444;animation:blink 1.2s infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+    .vol-bar{width:100%;height:4px;background:#1e1e1e;border-radius:2px;overflow:hidden}
+    .vol-fill{height:100%;background:#6366f1;border-radius:2px;width:0%;transition:width 0.05s}
+    .transcript-box{width:100%;background:#111;border:1px solid #222;border-radius:12px;overflow:hidden}
+    .transcript-header{padding:10px 14px;border-bottom:1px solid #1e1e1e;display:flex;justify-content:space-between;align-items:center}
+    .transcript-header span{font-size:11px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;color:#444}
+    .clear-btn{font-size:11px;color:#444;background:none;border:none;cursor:pointer;padding:2px 6px;border-radius:4px}
+    .clear-btn:hover{color:#888;background:#1e1e1e}
+    .transcript-log{padding:14px;height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+    .log-empty{color:#333;font-size:13px;text-align:center;margin:auto}
+    .message{display:flex;flex-direction:column;gap:3px;max-width:85%}
+    .message.user{align-self:flex-end;align-items:flex-end}
+    .message.agent{align-self:flex-start}
+    .message.system{align-self:center;max-width:100%}
+    .message .label{font-size:10px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase}
+    .message.user .label{color:#6366f1}
+    .message.agent .label{color:#22c55e}
+    .message .bubble{font-size:13px;line-height:1.5;padding:8px 12px;border-radius:12px}
+    .message.user .bubble{background:#1e1d3f;color:#c7c8ff;border-radius:12px 12px 4px 12px}
+    .message.agent .bubble{background:#0f2318;color:#a3e4b8;border-radius:12px 12px 12px 4px}
+    .message.system .bubble{background:#1e1a0f;color:#666;font-size:12px;border-radius:8px;text-align:center}
+    .guide{width:100%;background:#111;border:1px solid #1e1e1e;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+    .guide-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:#444;margin-bottom:2px}
+    .guide-step{display:flex;gap:10px;align-items:flex-start}
+    .guide-step .num{width:20px;height:20px;border-radius:50%;background:#1e1e1e;color:#666;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .guide-step .txt{font-size:12px;color:#555;line-height:1.5}
+    .guide-step .txt strong{color:#888;font-weight:500}
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <h1>Voice AI Agent</h1>
+    <p>Customer Service Assistant</p>
+  </div>
+
+  <div class="btn-row">
+    <div class="mic-wrapper">
+      <div class="pulse-ring" id="pulseRing"></div>
+      <button class="mic-btn" id="micBtn" onclick="startSession()">
+        <svg viewBox="0 0 24 24"><path d="M12 1a4 4 0 0 1 4 4v6a4 4 0 0 1-8 0V5a4 4 0 0 1 4-4zm-1.5 14.95A7.002 7.002 0 0 1 5 9H3a9 9 0 0 0 8 8.94V20H8v2h8v-2h-3v-2.06A9 9 0 0 0 21 9h-2a7 7 0 0 1-5.5 6.95z"/></svg>
+      </button>
+    </div>
+    <button class="stop-btn" id="stopBtn" onclick="stopSession()">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+    </button>
+  </div>
+
+  <div class="vol-bar"><div class="vol-fill" id="volFill"></div></div>
+
+  <div class="status-badge">
+    <div class="status-dot idle" id="statusDot"></div>
+    <span id="statusText">Press mic to start</span>
+  </div>
+
+  <div class="transcript-box">
+    <div class="transcript-header">
+      <span>Transcript</span>
+      <button class="clear-btn" onclick="clearLog()">Clear</button>
+    </div>
+    <div class="transcript-log" id="log">
+      <div class="log-empty" id="logEmpty">Your conversation will appear here</div>
+    </div>
+  </div>
+
+  <div class="guide">
+    <div class="guide-title">How to use</div>
+    <div class="guide-step">
+      <div class="num">1</div>
+      <div class="txt">Press <strong>Start</strong> — mic turns on, speak freely</div>
+    </div>
+    <div class="guide-step">
+      <div class="num">2</div>
+      <div class="txt">Pause for <strong>1.2 seconds</strong> — auto sends your message</div>
+    </div>
+    <div class="guide-step">
+      <div class="num">3</div>
+      <div class="txt">If agent is speaking, <strong>just talk</strong> — agent stops immediately</div>
+    </div>
+    <div class="guide-step">
+      <div class="num">4</div>
+      <div class="txt">Press <strong>Stop</strong> to end the session</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────
+var ws = null;
+var stream = null;
+var mediaRecorder = null;
+var audioChunks = [];
+var audioCtxMonitor = null;
+var analyser = null;
+var sessionActive = false;
+
+// VAD
+var userIsSpeaking = false;
+var silenceTimer = null;
+var SILENCE_DELAY = 1200;       // ✅ FIX: 2000 → 1200ms — faster response
+var SPEECH_THRESHOLD = 20;
+var SILENCE_THRESHOLD = 12;
+
+// ─── FIX: Single shared AudioContext for ALL playback ─────────
+// Nayi AudioContext har chunk ke liye mat banao — browser limit hai
+var sharedAudioCtx = null;
+var audioQueue = [];
+var isPlaying = false;
+var scheduledEndTime = 0;       // ✅ FIX: Chunks seamlessly chain karo
+var agentSpeaking = false;
+var activeSources = [];
+var currentAgentBubble = null;
+
+// DOM
+var micBtn    = document.getElementById('micBtn');
+var stopBtn   = document.getElementById('stopBtn');
+var pulseRing = document.getElementById('pulseRing');
+var statusDot = document.getElementById('statusDot');
+var statusText= document.getElementById('statusText');
+var volFill   = document.getElementById('volFill');
+var log       = document.getElementById('log');
+
+// ─── UI Helpers ───────────────────────────────────────────────
+function setStatus(state, text) {
+  statusDot.className = 'status-dot ' + state;
+  statusText.textContent = text;
+}
+
+function addMessage(role, text) {
+  var e = document.getElementById('logEmpty');
+  if (e) e.remove();
+  var msg = document.createElement('div');
+  msg.className = 'message ' + role;
+  if (role === 'system') {
+    msg.innerHTML = '<div class="bubble">' + text + '</div>';
+  } else {
+    var lbl = role === 'user' ? 'You' : 'Agent';
+    msg.innerHTML = '<span class="label">' + lbl + '</span><div class="bubble">' + text + '</div>';
+  }
+  log.appendChild(msg);
+  log.scrollTop = log.scrollHeight;
+}
+
+function appendAgentMessage(chunk) {
+  if (!currentAgentBubble) {
+    var e = document.getElementById('logEmpty');
+    if (e) e.remove();
+    var msg = document.createElement('div');
+    msg.className = 'message agent';
+    msg.innerHTML = '<span class="label">Agent</span><div class="bubble"></div>';
+    log.appendChild(msg);
+    currentAgentBubble = msg.querySelector('.bubble');
+  }
+  currentAgentBubble.textContent += chunk + ' ';
+  log.scrollTop = log.scrollHeight;
+}
+
+function resetAgentBubble() { currentAgentBubble = null; }
+
+function clearLog() {
+  log.innerHTML = '<div class="log-empty" id="logEmpty">Your conversation will appear here</div>';
+  currentAgentBubble = null;
+}
+
+// ─── Audio Playback (FIXED) ───────────────────────────────────
+function getAudioCtx() {
+  // ✅ FIX: Ek hi AudioContext reuse karo — nayi mat banao har baar
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioContext({ sampleRate: 24000 });
+  }
+  // ✅ FIX: Mobile pe suspended hota hai — resume karo
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume();
+  }
+  return sharedAudioCtx;
+}
+
+function stopAgentAudio() {
+  // Stop all scheduled/playing sources immediately (fixes barge-in audio continuing)
+  for (var i = 0; i < activeSources.length; i++) {
+    try { activeSources[i].stop(0); } catch(e) {}
+  }
+  activeSources = [];
+  audioQueue = [];
+  isPlaying = false;
+  agentSpeaking = false;
+  scheduledEndTime = 0;
+  if (sessionActive) setStatus('listening', 'Listening...');
+}
+
+function enqueueAudio(arrayBuffer) {
+  // ✅ FIX: AudioContext suspend check
+  var ctx = getAudioCtx();
+
+  // Int16 → Float32 convert karo
+  var int16 = new Int16Array(arrayBuffer);
+  var f32 = new Float32Array(int16.length);
+  for (var i = 0; i < int16.length; i++) {
+    f32[i] = int16[i] / 32768.0;
+  }
+
+  var audioBuf = ctx.createBuffer(1, f32.length, 24000);
+  audioBuf.copyToChannel(f32, 0);
+
+  // ✅ FIX: Gapless scheduling — chunks ek ke baad ek bina gap ke chalein
+  var startAt = Math.max(ctx.currentTime, scheduledEndTime);
+  var source = ctx.createBufferSource();
+  source.buffer = audioBuf;
+  source.connect(ctx.destination);
+  source.start(startAt);
+  activeSources.push(source);
+
+  scheduledEndTime = startAt + audioBuf.duration;
+  agentSpeaking = true;
+  isPlaying = true;
+  setStatus('agent-speaking', 'Agent speaking — talk to interrupt');
+
+  source.onended = function() {
+    var idx = activeSources.indexOf(source);
+    if (idx > -1) activeSources.splice(idx, 1);
+    var ctx2 = getAudioCtx();
+    if (ctx2.currentTime >= scheduledEndTime - 0.05) {
+      isPlaying = false;
+      agentSpeaking = false;
+      if (sessionActive) setStatus('listening', 'Listening...');
+    }
+  };
+}
+
+// ─── Recording ────────────────────────────────────────────────
+function startChunkRecording() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+  }
+  audioChunks = [];
+  mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+  mediaRecorder.ondataavailable = function(e) {
+    if (e.data.size > 0) audioChunks.push(e.data);
+  };
+  mediaRecorder.start(100);
+}
+
+function sendCurrentChunk() {
+  if (!mediaRecorder || mediaRecorder.state === 'inactive') return;
+  mediaRecorder.stop();
+  mediaRecorder.onstop = function() {
+    if (audioChunks.length === 0) return;
+    var blob = new Blob(audioChunks, { type: 'audio/webm' });
+    blob.arrayBuffer().then(function(buf) {
+      if (ws && ws.readyState === 1 && buf.byteLength > 1000) {
+        resetAgentBubble();
+        ws.send(buf);
+      }
+    });
+    audioChunks = [];
+  };
+}
+
+// ─── VAD Loop ─────────────────────────────────────────────────
+function startVAD() {
+  var data = new Uint8Array(analyser.frequencyBinCount);
+
+  function loop() {
+    if (!sessionActive) return;
+    requestAnimationFrame(loop);
+
+    analyser.getByteFrequencyData(data);
+    var vol = 0;
+    for (var i = 0; i < data.length; i++) vol += data[i];
+    vol = vol / data.length;
+    volFill.style.width = Math.min(vol * 3, 100) + '%';
+
+    if (vol > SPEECH_THRESHOLD) {
+      if (!userIsSpeaking) {
+        userIsSpeaking = true;
+        pulseRing.classList.add('active');
+        setStatus('user-speaking', 'Listening...');
+
+        // ✅ FIX: Agent bol raha ho toh rok do
+        if (agentSpeaking) {
+          stopAgentAudio();
+          resetAgentBubble();
+        }
+        startChunkRecording();
+      }
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+
+    } else if (userIsSpeaking) {
+      if (!silenceTimer) {
+        silenceTimer = setTimeout(function() {
+          userIsSpeaking = false;
+          pulseRing.classList.remove('active');
+          setStatus('thinking', 'Processing...');
+          silenceTimer = null;
+          sendCurrentChunk();
+        }, SILENCE_DELAY);
+      }
+    }
+  }
+  loop();
+}
+
+// ─── WebSocket ────────────────────────────────────────────────
+function connectWS() {
+  ws = new WebSocket('ws://localhost:8080/ws/voice');
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = function() {
+    // ✅ FIX: Connection par AudioContext resume karo (autoplay policy)
+    getAudioCtx();
+    addMessage('system', 'Connected — ready to help');
+    setStatus('listening', 'Listening...');
+  };
+
+  ws.onclose = function() {
+    if (sessionActive) {
+      setStatus('thinking', 'Reconnecting...');
+      setTimeout(connectWS, 1500);
+    }
+  };
+
+  ws.onerror = function(e) {
+    console.error('[WS Error]', e);
+  };
+
+  ws.onmessage = function(event) {
+    // ✅ FIX: Binary = audio, string = JSON
+    if (event.data instanceof ArrayBuffer) {
+      enqueueAudio(event.data);
+      return;
+    }
+
+    // JSON message handle karo
+    try {
+      var msg = JSON.parse(event.data);
+
+      if (msg.type === 'transcript') {
+        if (msg.user) { resetAgentBubble(); addMessage('user', msg.user); }
+        if (msg.agent) appendAgentMessage(msg.agent);
+      }
+
+      // ✅ FIX: Server se interrupt aaye toh audio band karo
+      if (msg.type === 'interrupt') {
+        stopAgentAudio();
+        resetAgentBubble();
+      }
+
+      if (msg.type === 'status' && msg.msg === 'no_speech') {
+        setStatus('listening', 'Listening...');
+      }
+
+    } catch(e) {
+      console.error('[WS JSON parse error]', e);
+    }
+  };
+}
+
+// ─── Session Control ──────────────────────────────────────────
+function startSession() {
+  if (sessionActive) return;
+
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s) {
+    stream = s;
+    sessionActive = true;
+
+    // Monitor AudioContext setup
+    audioCtxMonitor = new AudioContext();
+    var src = audioCtxMonitor.createMediaStreamSource(stream);
+    analyser = audioCtxMonitor.createAnalyser();
+    analyser.fftSize = 512;
+    src.connect(analyser);
+
+    // ✅ FIX: Shared playback AudioContext start karo
+    sharedAudioCtx = new AudioContext({ sampleRate: 24000 });
+
+    micBtn.classList.add('active');
+    stopBtn.classList.add('enabled');
+    setStatus('listening', 'Listening...');
+
+    connectWS();
+    startVAD();
+  }).catch(function(err) {
+    alert('Microphone access denied: ' + err.message);
+  });
+}
+
+function stopSession() {
+  if (!sessionActive) return;
+  sessionActive = false;
+
+  stopAgentAudio();
+  if (sharedAudioCtx) { sharedAudioCtx.close(); sharedAudioCtx = null; }
+
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  if (stream) { stream.getTracks().forEach(function(t) { t.stop(); }); stream = null; }
+  if (audioCtxMonitor) { audioCtxMonitor.close(); audioCtxMonitor = null; }
+  if (ws) { ws.close(); ws = null; }
+
+  micBtn.classList.remove('active');
+  stopBtn.classList.remove('enabled');
+  pulseRing.classList.remove('active');
+  volFill.style.width = '0%';
+  userIsSpeaking = false;
+  if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+
+  setStatus('idle', 'Press mic to start');
+  addMessage('system', 'Session ended');
+}
+</script>
+</body>
+</html>

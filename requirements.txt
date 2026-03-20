@@ -1,0 +1,29 @@
+# ================================
+# Voice AI Agent — MLX Stack (M4)
+# ================================
+
+# Apple Silicon inference
+mlx
+mlx-lm
+
+# ASR — Parakeet TDT via mlx-audio
+mlx-audio
+
+# TTS — Kokoro ONNX
+kokoro-onnx
+
+# Orchestration
+fastapi
+uvicorn[standard]
+websockets
+
+# Audio I/O
+sounddevice
+numpy
+scipy
+
+# LLM API client (OpenAI-compatible for mlx-lm server)
+openai
+
+# Utilities
+huggingface_hub
